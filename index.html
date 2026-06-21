@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>משחק זיכרון - 100 דגלי מדינות</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f0f4ff;
+  --card-back: #6c5ce7;
+  --card-front: #ffffff;
+  --accent: #fd79a8;
+  --accent2: #00b894;
+  --text: #2d3436;
+  --shadow: rgba(0,0,0,0.15);
+}
+
+body {
+  font-family: 'Rubik', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  direction: rtl;
+}
+
+/* ── Welcome Screen ── */
+#welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+  text-align: center;
+  background: linear-gradient(135deg, #a29bfe 0%, #6c5ce7 50%, #fd79a8 100%);
+  color: #fff;
+}
+
+#welcome h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: 800;
+  margin-bottom: 8px;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+}
+
+#welcome .subtitle {
+  font-size: clamp(1rem, 3vw, 1.4rem);
+  margin-bottom: 40px;
+  opacity: 0.9;
+}
+
+.difficulty-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.diff-btn {
+  padding: 18px 32px;
+  font-size: 1.3rem;
+  font-family: 'Rubik', sans-serif;
+  font-weight: 700;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  color: #fff;
+  box-shadow: 0 4px 15px var(--shadow);
+}
+
+.diff-btn:hover { transform: scale(1.05); }
+.diff-btn:active { transform: scale(0.97); }
+.diff-btn.easy { background: #00b894; }
+.diff-btn.medium { background: #fdcb6e; color: #2d3436; }
+.diff-btn.hard { background: #e17055; }
+
+/* ── Game Screen ── */
+#game { display: none; padding: 12px; max-width: 1400px; margin: 0 auto; }
+
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 20px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px var(--shadow);
+}
+
+.top-bar .info { font-size: 1.1rem; font-weight: 600; }
+.top-bar .info span { color: var(--card-back); font-weight: 800; }
+
+.restart-btn {
+  padding: 10px 24px;
+  font-size: 1rem;
+  font-family: 'Rubik', sans-serif;
+  font-weight: 700;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.restart-btn:hover { transform: scale(1.05); }
+
+/* ── Card Grid ── */
+.grid {
+  display: grid;
+  gap: 10px;
+  justify-content: center;
+}
+
+.grid.easy { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+.grid.medium { grid-template-columns: repeat(auto-fill, minmax(95px, 1fr)); }
+.grid.hard { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); }
+
+/* ── Card ── */
+.card {
+  aspect-ratio: 3/4;
+  perspective: 600px;
+  cursor: pointer;
+}
+
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.45s;
+  transform-style: preserve-3d;
+}
+
+.card.flipped .card-inner,
+.card.matched .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px var(--shadow);
+}
+
+.card-back {
+  background: var(--card-back);
+  color: #fff;
+  font-size: 2rem;
+}
+
+.card-back::after { content: "🌍"; font-size: 2.2rem; }
+
+.card-front {
+  background: var(--card-front);
+  transform: rotateY(180deg);
+  padding: 8px 4px;
+  gap: 6px;
+}
+
+.card-front img {
+  width: 70%;
+  max-height: 50%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+}
+
+.card-front .name {
+  font-size: clamp(0.6rem, 1.5vw, 0.85rem);
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.card.matched .card-front {
+  background: #dfe6e9;
+  opacity: 0.7;
+}
+
+/* ── Win Modal ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-overlay.show { display: flex; }
+
+.modal {
+  background: #fff;
+  border-radius: 24px;
+  padding: 40px;
+  text-align: center;
+  max-width: 400px;
+  width: 90%;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+
+.modal h2 { font-size: 2rem; margin-bottom: 12px; color: var(--accent2); }
+.modal p { font-size: 1.2rem; margin-bottom: 24px; }
+.modal .emoji { font-size: 4rem; margin-bottom: 16px; }
+
+@media (max-width: 480px) {
+  .grid.easy { grid-template-columns: repeat(4, 1fr); }
+  .grid.medium { grid-template-columns: repeat(4, 1fr); }
+  .grid.hard { grid-template-columns: repeat(5, 1fr); }
+  .top-bar { padding: 8px 12px; }
+}
+</style>
+</head>
+<body>
+
+<div id="welcome">
+  <h1>🌍 משחק הזיכרון</h1>
+  <div class="subtitle">100 דגלי המדינות הפופולריות בעולם</div>
+  <div class="difficulty-buttons">
+    <button class="diff-btn easy" onclick="startGame(12)">קל - 12 זוגות</button>
+    <button class="diff-btn medium" onclick="startGame(24)">בינוני - 24 זוגות</button>
+    <button class="diff-btn hard" onclick="startGame(50)">קשה - 50 זוגות</button>
+  </div>
+</div>
+
+<div id="game">
+  <div class="top-bar">
+    <div class="info">מהלכים: <span id="moves">0</span></div>
+    <div class="info">נמצאו: <span id="found">0</span> / <span id="total">0</span></div>
+    <button class="restart-btn" onclick="goHome()">🏠 חזרה לתפריט</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="emoji">🎉🏆</div>
+    <h2>כל הכבוד!</h2>
+    <p>מצאת את כל הזוגות ב-<span id="finalMoves">0</span> מהלכים!</p>
+    <button class="diff-btn easy" onclick="goHome()" style="width:100%">שחק שוב</button>
+  </div>
+</div>
+
+<script>
+const COUNTRIES = [
+  {code:"us",name:"ארצות הברית"},{code:"gb",name:"בריטניה"},{code:"fr",name:"צרפת"},
+  {code:"de",name:"גרמניה"},{code:"it",name:"איטליה"},{code:"es",name:"ספרד"},
+  {code:"pt",name:"פורטוגל"},{code:"nl",name:"הולנד"},{code:"be",name:"בלגיה"},
+  {code:"ch",name:"שווייץ"},{code:"at",name:"אוסטריה"},{code:"se",name:"שוודיה"},
+  {code:"no",name:"נורווגיה"},{code:"dk",name:"דנמרק"},{code:"fi",name:"פינלנד"},
+  {code:"ie",name:"אירלנד"},{code:"pl",name:"פולין"},{code:"cz",name:"צ׳כיה"},
+  {code:"hu",name:"הונגריה"},{code:"ro",name:"רומניה"},{code:"gr",name:"יוון"},
+  {code:"tr",name:"טורקיה"},{code:"ru",name:"רוסיה"},{code:"ua",name:"אוקראינה"},
+  {code:"il",name:"ישראל"},{code:"eg",name:"מצרים"},{code:"za",name:"דרום אפריקה"},
+  {code:"ng",name:"ניגריה"},{code:"ke",name:"קניה"},{code:"et",name:"אתיופיה"},
+  {code:"gh",name:"גאנה"},{code:"ma",name:"מרוקו"},{code:"tn",name:"תוניסיה"},
+  {code:"dz",name:"אלג׳יריה"},{code:"tz",name:"טנזניה"},{code:"sn",name:"סנגל"},
+  {code:"ci",name:"חוף השנהב"},{code:"cm",name:"קמרון"},{code:"ao",name:"אנגולה"},
+  {code:"mz",name:"מוזמביק"},{code:"cn",name:"סין"},{code:"jp",name:"יפן"},
+  {code:"kr",name:"דרום קוריאה"},{code:"in",name:"הודו"},{code:"id",name:"אינדונזיה"},
+  {code:"th",name:"תאילנד"},{code:"vn",name:"וייטנאם"},{code:"my",name:"מלזיה"},
+  {code:"ph",name:"הפיליפינים"},{code:"sg",name:"סינגפור"},{code:"pk",name:"פקיסטן"},
+  {code:"bd",name:"בנגלדש"},{code:"lk",name:"סרי לנקה"},{code:"mm",name:"מיאנמר"},
+  {code:"kh",name:"קמבודיה"},{code:"np",name:"נפאל"},{code:"tw",name:"טייוואן"},
+  {code:"mn",name:"מונגוליה"},{code:"kz",name:"קזחסטן"},{code:"uz",name:"אוזבקיסטן"},
+  {code:"sa",name:"ערב הסעודית"},{code:"ae",name:"איחוד האמירויות"},{code:"ir",name:"איראן"},
+  {code:"iq",name:"עיראק"},{code:"jo",name:"ירדן"},{code:"lb",name:"לבנון"},
+  {code:"qa",name:"קטאר"},{code:"kw",name:"כווית"},{code:"om",name:"עומאן"},
+  {code:"bh",name:"בחריין"},{code:"br",name:"ברזיל"},{code:"ar",name:"ארגנטינה"},
+  {code:"mx",name:"מקסיקו"},{code:"co",name:"קולומביה"},{code:"cl",name:"צ׳ילה"},
+  {code:"pe",name:"פרו"},{code:"ve",name:"ונצואלה"},{code:"ec",name:"אקוודור"},
+  {code:"uy",name:"אורוגוואי"},{code:"py",name:"פרגוואי"},{code:"bo",name:"בוליביה"},
+  {code:"cr",name:"קוסטה ריקה"},{code:"pa",name:"פנמה"},{code:"cu",name:"קובה"},
+  {code:"do",name:"הרפובליקה הדומיניקנית"},{code:"jm",name:"ג׳מייקה"},
+  {code:"gt",name:"גואטמלה"},
+  {code:"ca",name:"קנדה"},{code:"au",name:"אוסטרליה"},{code:"nz",name:"ניו זילנד"},
+  {code:"bg",name:"בולגריה"},{code:"hr",name:"קרואטיה"},{code:"rs",name:"סרביה"},
+  {code:"sk",name:"סלובקיה"},{code:"si",name:"סלובניה"},{code:"lt",name:"ליטא"},
+  {code:"lv",name:"לטביה"},{code:"ee",name:"אסטוניה"},
+  {code:"lu",name:"לוקסמבורג"},{code:"mt",name:"מלטה"},
+];
+
+let cards = [];
+let flippedCards = [];
+let matchedCount = 0;
+let moves = 0;
+let totalPairs = 0;
+let lockBoard = false;
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function flagUrl(code) {
+  return `https://flagcdn.com/w160/${code}.png`;
+}
+
+function startGame(pairs) {
+  totalPairs = pairs;
+  matchedCount = 0;
+  moves = 0;
+  flippedCards = [];
+  lockBoard = false;
+
+  const selected = shuffle([...COUNTRIES]).slice(0, pairs);
+  cards = shuffle([...selected, ...selected].map((c, i) => ({ ...c, id: i })));
+
+  document.getElementById("welcome").style.display = "none";
+  document.getElementById("game").style.display = "block";
+  document.getElementById("moves").textContent = "0";
+  document.getElementById("found").textContent = "0";
+  document.getElementById("total").textContent = pairs;
+
+  const grid = document.getElementById("grid");
+  grid.className = "grid " + (pairs <= 12 ? "easy" : pairs <= 24 ? "medium" : "hard");
+  grid.innerHTML = "";
+
+  cards.forEach((card, idx) => {
+    const el = document.createElement("div");
+    el.className = "card";
+    el.dataset.idx = idx;
+    el.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-back"></div>
+        <div class="card-face card-front">
+          <img src="${flagUrl(card.code)}" alt="${card.name}" loading="lazy">
+          <div class="name">${card.name}</div>
+        </div>
+      </div>`;
+    el.addEventListener("click", () => flipCard(el, idx));
+    grid.appendChild(el);
+  });
+}
+
+function flipCard(el, idx) {
+  if (lockBoard || el.classList.contains("flipped") || el.classList.contains("matched")) return;
+  if (flippedCards.length >= 2) return;
+
+  el.classList.add("flipped");
+  flippedCards.push({ el, idx });
+
+  if (flippedCards.length === 2) {
+    moves++;
+    document.getElementById("moves").textContent = moves;
+    lockBoard = true;
+
+    const [a, b] = flippedCards;
+    if (cards[a.idx].code === cards[b.idx].code) {
+      a.el.classList.add("matched");
+      b.el.classList.add("matched");
+      matchedCount++;
+      document.getElementById("found").textContent = matchedCount;
+      flippedCards = [];
+      lockBoard = false;
+
+      if (matchedCount === totalPairs) {
+        setTimeout(() => {
+          document.getElementById("finalMoves").textContent = moves;
+          document.getElementById("modal").classList.add("show");
+        }, 500);
+      }
+    } else {
+      setTimeout(() => {
+        a.el.classList.remove("flipped");
+        b.el.classList.remove("flipped");
+        flippedCards = [];
+        lockBoard = false;
+      }, 800);
+    }
+  }
+}
+
+function goHome() {
+  document.getElementById("game").style.display = "none";
+  document.getElementById("modal").classList.remove("show");
+  document.getElementById("welcome").style.display = "flex";
+}
+</script>
+</body>
+</html>
